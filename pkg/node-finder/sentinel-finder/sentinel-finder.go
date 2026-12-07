@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 
 	cs "kubedb.dev/apimachinery/client/clientset/versioned"
 
@@ -62,6 +63,16 @@ func New(sentinelFile string) *SentinelReplicaFinder {
 // The init script then use those value to provision the db object with right configuration and the init
 // script also has updated information during pod restart
 func (r *SentinelReplicaFinder) RunSentinelReplicaFinder() {
+	// A distributed RedisSentinel runs on spoke clusters that have no RedisSentinel
+	// object; the operator passes the replica count instead.
+	if os.Getenv("DISTRIBUTED") == "true" {
+		count, err := strconv.Atoi(os.Getenv("SENTINEL_REPLICAS"))
+		if err != nil || count <= 0 {
+			klog.Fatalf("env SENTINEL_REPLICAS must be a positive integer, got %q", os.Getenv("SENTINEL_REPLICAS"))
+		}
+		r.writeInfoToFile(r.sentinelFile, count)
+		return
+	}
 	db, err := r.dbClient.KubedbV1().RedisSentinels(r.Namespace).Get(context.TODO(), r.sentinelDBName, metav1.GetOptions{})
 	if err != nil {
 		klog.Fatalln(err)
