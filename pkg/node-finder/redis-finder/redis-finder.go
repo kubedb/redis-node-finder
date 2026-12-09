@@ -104,6 +104,10 @@ func New(masterFile string, slaveFile string, nodesFile string, initialMasterNod
 // The init script then use those value to provision the db object with right configuration and the init
 // script also has updated information during pod restart
 func (r *RedisdNodeFinder) RunRedisNodeFinder() {
+	if IsDistributed() {
+		r.runDistributed()
+		return
+	}
 	db, err := r.dbClient.KubedbV1().Redises(r.Namespace).Get(context.TODO(), r.RedisName, metav1.GetOptions{})
 	if err != nil {
 		klog.Fatalln(err)
